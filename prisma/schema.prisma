@@ -1,0 +1,59 @@
+// Prisma schema — Hermes 백엔드
+// docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // 평소 앱 쿼리용 (Transaction pooler, 6543).
+  url = env("DATABASE_URL")
+  // 마이그레이션 전용 (Direct connection, 5432). prisma migrate 가 이 URL을 사용.
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 레퍼런스 CRUD 모델.
+// 이후 모든 스킬 모델(장바구니 / 스케줄 / 식단)이 이 모양을 복붙해서 변형한다.
+//
+// 공통 규약 (모든 테이블 필수):
+//   - id        : uuid, DB가 gen_random_uuid() 로 생성
+//   - ownerId   : 소유자(단일 사용자 전제, 지금은 OWNER_ID 기본값으로 채움)
+//   - createdAt : 생성 시각
+//   - updatedAt : 수정 시각 (자동 갱신)
+// ─────────────────────────────────────────────────────────────────────────────
+model Item {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String
+  note     String?
+  quantity Int     @default(1)
+
+  ownerId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@map("items")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 장바구니 항목. Item 레퍼런스를 복붙 + 장바구니용 필드(price/checked) 추가.
+// 단일 사용자 전제라 별도 Cart 부모 엔티티 없이 플랫한 항목 리스트로 둔다.
+// 공통 규약(id/ownerId/createdAt/updatedAt)은 Item 과 동일.
+// ─────────────────────────────────────────────────────────────────────────────
+model CartItem {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String // 상품명
+  note     String? // 메모 (선택)
+  quantity Int     @default(1) // 수량
+  price    Int? // 단가(원, 선택)
+  checked  Boolean @default(false) // 구매 체크 여부
+
+  ownerId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@map("cart_items")
+}
