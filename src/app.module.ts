@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { HealthController } from './health/health.controller';
 import { ItemsModule } from './items/items.module';
 import { CartModule } from './cart/cart.module';
+import { PlacesModule } from './places/places.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { CartModule } from './cart/cart.module';
     PrismaModule,
     ItemsModule,
     CartModule,
+    PlacesModule,
   ],
   controllers: [HealthController],
   providers: [

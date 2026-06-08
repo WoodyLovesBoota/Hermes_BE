@@ -57,3 +57,23 @@ model CartItem {
   @@index([ownerId])
   @@map("cart_items")
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 저장된 장소. cart 규약을 복붙 + 장소용 필드(category/query) 추가.
+// query 는 구글맵 검색어 또는 "위도,경도" 문자열 (생략 시 서버에서 name 으로 채움).
+// 공통 규약(id/ownerId/createdAt/updatedAt)은 Item / CartItem 과 동일.
+// ─────────────────────────────────────────────────────────────────────────────
+model Place {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String // 장소명
+  category String // 카테고리 (자유 문자열: 맛집/카페/데이트 등)
+  query    String // 구글맵 검색어 또는 "위도,경도"
+  note     String? // 메모 (선택)
+
+  ownerId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, category])
+  @@map("places")
+}
