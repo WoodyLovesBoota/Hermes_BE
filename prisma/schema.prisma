@@ -69,6 +69,7 @@ model Place {
   category String // 카테고리 (자유 문자열: 맛집/카페/데이트 등)
   query    String // 구글맵 검색어 또는 "위도,경도"
   note     String? // 메모 (선택)
+  image    String? // 이미지 URL (선택)
 
   ownerId   String
   createdAt DateTime @default(now())

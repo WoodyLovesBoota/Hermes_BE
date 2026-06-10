@@ -198,6 +198,10 @@ curl -X DELETE http://localhost:3000/items/<id> -H "x-api-key: $API_KEY"
 1. `prisma/schema.prisma` 에 새 모델 추가 (공통 4필드 + 도메인 필드) → `npm run prisma:migrate`.
 2. `src/items/` 를 복사해 `src/<domain>/` 로 이름 변경, 모델명/DTO/필터를 도메인에 맞게 수정.
 3. `src/app.module.ts` 의 `imports` 에 새 모듈 추가.
+4. **[`docs/API.md`](docs/API.md) 를 같은 커밋에서 갱신** — 새 엔드포인트를 동일한 형식으로 문서화.
+   갱신 체크리스트는 `docs/API.md` 의 [문서 유지보수 규칙](docs/API.md#문서-유지보수-규칙) 참고.
+
+> 📖 **전체 API 명세는 [`docs/API.md`](docs/API.md) 에 정리되어 있습니다** (Swagger UI: `/docs`).
 
 ---
 

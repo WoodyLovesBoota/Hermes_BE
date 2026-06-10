@@ -24,4 +24,12 @@ export class CreatePlaceDto {
   @IsOptional()
   @IsString()
   note?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://example.com/photo.jpg',
+    description: '이미지 URL (선택)',
+  })
+  @IsOptional()
+  @IsString()
+  image?: string;
 }
