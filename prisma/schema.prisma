@@ -77,3 +77,48 @@ model Place {
   @@index([ownerId, category])
   @@map("places")
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 식단 기록. cart/places 규약을 복붙 + 식단용 필드(영양소/칼로리/날짜) 추가.
+// loggedDate 를 문자열로 두는 이유: 클라이언트(로컬 타임존)가 계산한 달력상의
+// 날짜("YYYY-MM-DD")를 그대로 보관해 타임존 변환 문제를 피하기 위함.
+// 공통 규약(id/ownerId/createdAt/updatedAt)은 다른 모델과 동일.
+// ─────────────────────────────────────────────────────────────────────────────
+model FoodLog {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  food       String // 음식명
+  carbs      Float // 탄수화물 g
+  protein    Float // 단백질 g
+  fat        Float // 지방 g
+  kcal       Float // 칼로리
+  loggedDate String // "YYYY-MM-DD" (클라이언트 로컬 날짜)
+
+  ownerId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, loggedDate])
+  @@map("food_logs")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 냉장고 재고. cart/places/food 규약을 복붙 + 재고용 필드 추가.
+// quantity 는 자유 표현 문자열("2개", "500g", "반 통")이라 Int 가 아닌 String.
+// expiresAt 은 실제 유통기한 시각이라 String 이 아닌 DateTime (선택).
+// 공통 규약(id/ownerId/createdAt/updatedAt)은 다른 모델과 동일.
+// ─────────────────────────────────────────────────────────────────────────────
+model FridgeItem {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String // 재료명
+  quantity  String? // 수량/양 (자유 표현: "2개", "500g", "반 통")
+  category  String? // 분류 (야채/육류/유제품/양념 등, 선택)
+  expiresAt DateTime? // 유통기한 (선택)
+  note      String? // 메모 (선택)
+
+  ownerId   String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([ownerId])
+  @@map("fridge_items")
+}

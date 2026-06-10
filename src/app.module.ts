@@ -8,6 +8,8 @@ import { HealthController } from './health/health.controller';
 import { ItemsModule } from './items/items.module';
 import { CartModule } from './cart/cart.module';
 import { PlacesModule } from './places/places.module';
+import { FoodModule } from './food/food.module';
+import { FridgeModule } from './fridge/fridge.module';
 
 @Module({
   imports: [
@@ -17,6 +19,8 @@ import { PlacesModule } from './places/places.module';
     ItemsModule,
     CartModule,
     PlacesModule,
+    FoodModule,
+    FridgeModule,
   ],
   controllers: [HealthController],
   providers: [
