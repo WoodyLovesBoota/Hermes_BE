@@ -1,11 +1,20 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CreateFridgeItemDto {
   @ApiProperty({ example: '대파', description: '재료명' })
   @IsString()
   @IsNotEmpty()
   name!: string;
+
+  @ApiPropertyOptional({
+    example: '🥬',
+    description: '이모지 아이콘 (텍스트 형식, 예: "🍉")',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  icon?: string;
 
   @ApiPropertyOptional({
     example: '2개',

@@ -10,6 +10,7 @@ import { CartModule } from './cart/cart.module';
 import { PlacesModule } from './places/places.module';
 import { FoodModule } from './food/food.module';
 import { FridgeModule } from './fridge/fridge.module';
+import { BriefingModule } from './briefing/briefing.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { FridgeModule } from './fridge/fridge.module';
     PlacesModule,
     FoodModule,
     FridgeModule,
+    BriefingModule,
   ],
   controllers: [HealthController],
   providers: [

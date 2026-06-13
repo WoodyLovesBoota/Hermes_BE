@@ -105,6 +105,9 @@ x-api-key: <API_KEY>
 | `GET` | `/fridge/:id` | ✅ | 냉장고 재고 단건 조회 |
 | `PATCH` | `/fridge/:id` | ✅ | 냉장고 재고 수정 |
 | `DELETE` | `/fridge/:id` | ✅ | 냉장고 재고 삭제 |
+| `GET` | `/briefing` | ✅ | 모닝 브리핑 조회 (항상 완전한 형태) |
+| `PUT` | `/briefing` | ✅ | 모닝 브리핑 전체 저장 (upsert) |
+| `PATCH` | `/briefing` | ✅ | 모닝 브리핑 일부 섹션 갱신 |
 
 ---
 
@@ -321,13 +324,14 @@ curl "http://localhost:3000/food?date=2026-06-08" -H "x-api-key: $API_KEY"
 
 ## Fridge (냉장고 재고)
 
-냉장고에 있는 재료 재고. `quantity` 는 자유 표현 문자열(`"2개"`, `"500g"`, `"반 통"`)이고, `expiresAt` 은 실제 유통기한 시각이라 ISO 8601 날짜로 받습니다.
+냉장고에 있는 재료 재고. `quantity` 는 자유 표현 문자열(`"2개"`, `"500g"`, `"반 통"`)이고, `expiresAt` 은 실제 유통기한 시각이라 ISO 8601 날짜로 받습니다. `icon` 은 재료를 나타내는 이모지를 텍스트로 받습니다(예: `"🍉"`).
 
 ### 본문 필드
 
 | 필드 | 타입 | 필수 | 기본값 | 설명 |
 |---|---|:---:|---|---|
 | `name` | string | ✅ | — | 재료명 |
+| `icon` | string | ❌ | — | 이모지 아이콘 (텍스트 형식, 예: `"🍉"`, 최대 16자) |
 | `quantity` | string | ❌ | — | 수량/양 (자유 표현: `"2개"`, `"500g"`, `"반 통"`) |
 | `category` | string | ❌ | — | 분류 (야채/육류/유제품/양념 등) |
 | `expiresAt` | string(ISO 8601) | ❌ | — | 유통기한. 서버가 `DateTime` 으로 저장 |
@@ -336,7 +340,7 @@ curl "http://localhost:3000/food?date=2026-06-08" -H "x-api-key: $API_KEY"
 ### `POST /fridge` — 생성
 
 ```json
-{ "name": "대파", "quantity": "2개", "category": "야채", "expiresAt": "2026-06-15T00:00:00.000Z", "note": "찌개용" }
+{ "name": "대파", "icon": "🥬", "quantity": "2개", "category": "야채", "expiresAt": "2026-06-15T00:00:00.000Z", "note": "찌개용" }
 ```
 
 응답 `201`: 생성된 레코드.
@@ -368,6 +372,91 @@ curl "http://localhost:3000/food?date=2026-06-08" -H "x-api-key: $API_KEY"
 
 ```bash
 curl "http://localhost:3000/fridge?expiringBefore=2026-06-12T00:00:00.000Z" -H "x-api-key: $API_KEY"
+```
+
+---
+
+## Briefing (모닝 브리핑)
+
+다른 도메인과 달리 **목록 CRUD 가 아니라 사용자당 단일 스냅샷**입니다. 별도 `:id` 가 없고 경로는 항상 `/briefing` 하나입니다.
+
+- **에이전트**가 외부 데이터(날씨/환율/뉴스/일정/단백질)를 모아 `PUT /briefing` 으로 통째로 저장합니다.
+- **프론트**는 `GET /briefing` 으로 정규화된 **전체 형태**를 읽어 그대로 렌더합니다.
+
+### 형식 보증 (중요)
+
+`GET /briefing` 은 **항상 모든 키가 존재하는 완전한 `Briefing` 객체**를 `200` 으로 반환합니다 (저장 전이면 빈 스켈레톤). 빈 값 규칙:
+
+- `schedule` · `weather.hours` · `fx.rates` · `news` · `news[].items` → 빈 배열 `[]`
+- `rain.peakWindow` · `fx.updatedAt` · `fx.rates[].change` · `schedule[].tag` → `null`
+- 숫자 필드는 항상 `number`, 불리언은 항상 `boolean`
+- 톤 제약: 일정/태그 `tone` 은 `coral|blue|green|amber|grape` 5종, 뉴스 그룹 `tone` 은 `coral|blue|green` 3종
+- `time` 은 `"HH:MM"` 24시간 포맷
+
+> 저장(`PUT`/`PATCH`) 시 위 형식을 **중첩 객체까지 검증**합니다. 계약에 없는 키를 보내면 `400` (`forbidNonWhitelisted`), 톤/시간 형식이 틀려도 `400`.
+
+### 본문 구조 (`PUT /briefing` — 전체 저장)
+
+최상위 6개 섹션이 **모두 필수**입니다.
+
+| 섹션 | 타입 | 설명 |
+|---|---|---|
+| `weather` | object | 날씨 (아래) |
+| `rain` | object | 비/외출 참고 (아래) |
+| `schedule` | array | 오늘 일정 (없으면 `[]`) |
+| `protein` | object | 단백질 현황 (아래) |
+| `fx` | object | 환율 (아래) |
+| `news` | array | 뉴스 그룹 (없으면 `[]`) |
+
+**`weather`** — `region`(string), `temp`(number), `emoji`(string), `condition`(string), `high`(number), `low`(number), `humidity`(number 0~100), `hours`(array). `hours[]`: `time`(`"HH:MM"`), `emoji`(string), `condition`(string), `temp`(number), `pop`(number 0~100), `rain`(boolean).
+
+**`rain`** — `pop`(number 0~100), `peakWindow`(string | null), `advice`(string).
+
+**`schedule[]`** — `emoji`(string), `title`(string), `sub`(string, `"시각 · 장소"` 완성된 한 줄), `tag`(object | null, 선택). `tag`: `label`(string), `tone`(`coral|blue|green|amber|grape`).
+
+**`protein`** — `goal`(number ≥0), `intake`(number ≥0), `remaining`(number, 초과 시 음수 가능), `percent`(number, 100 초과 가능), `status`(string), `coaching`(string).
+
+**`fx`** — `base`(string, 통화 코드), `updatedAt`(string | null), `rates`(array). `rates[]`: `flag`(string), `code`(string), `label`(string), `rate`(number), `change`(object | null). `change`: `amount`(number), `percent`(number), `up`(boolean).
+
+**`news[]`** — `label`(string), `tone`(`coral|blue|green`), `items`(array). `items[]`: `headline`(string), `url`(string).
+
+### `GET /briefing` — 조회
+
+- **인증 필요.** 응답 `200`: 위 구조 그대로의 완전한 `Briefing` 객체. 저장 전이면 빈 스켈레톤.
+
+```bash
+curl "http://localhost:3000/briefing" -H "x-api-key: $API_KEY"
+```
+
+### `PUT /briefing` — 전체 저장 (upsert)
+
+- 본문: 위 6개 섹션 전체. 사용자당 1행을 **upsert** (기존 스냅샷을 통째로 덮어씀).
+- 응답 `200`: 저장 후 정규화된 전체 `Briefing` 객체.
+
+```bash
+curl -X PUT "http://localhost:3000/briefing" \
+  -H "x-api-key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "weather": { "region": "싱가포르", "temp": 27.1, "emoji": "☁️", "condition": "흐림", "high": 31.2, "low": 24.0, "humidity": 87, "hours": [] },
+    "rain": { "pop": 80, "peakWindow": "10:00~11:00", "advice": "우산 챙기는 게 좋겠다이" },
+    "schedule": [{ "emoji": "🦷", "title": "치과 예약", "sub": "14:00 · 강남", "tag": { "label": "예약", "tone": "blue" } }],
+    "protein": { "goal": 120, "intake": 99.0, "remaining": 21.0, "percent": 82, "status": "부족", "coaching": "목표까지 21.0g 남았다이" },
+    "fx": { "base": "KRW", "updatedAt": null, "rates": [] },
+    "news": [{ "label": "🇰🇷 한국", "tone": "coral", "items": [{ "headline": "헤드라인", "url": "https://example.com/1" }] }]
+  }'
+```
+
+### `PATCH /briefing` — 일부 섹션 갱신
+
+- 본문: 위 6개 섹션 중 **일부만**. 제공된 섹션만 덮어쓰고 나머지는 유지됩니다. (스냅샷이 없으면 빈 스켈레톤 위에 병합해 생성.)
+- 제공한 섹션은 `PUT` 과 동일하게 **전체 형태로** 검증됩니다(섹션 단위 통째 교체, 섹션 내부 부분 병합 아님).
+- 응답 `200`: 갱신 후 정규화된 전체 `Briefing` 객체.
+
+```bash
+# 단백질 현황만 갱신
+curl -X PATCH "http://localhost:3000/briefing" \
+  -H "x-api-key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{ "protein": { "goal": 120, "intake": 110.0, "remaining": 10.0, "percent": 92, "status": "부족", "coaching": "조금만 더 먹자이" } }'
 ```
 
 ---

@@ -111,6 +111,7 @@ model FoodLog {
 model FridgeItem {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String // 재료명
+  icon      String? // 이모지 아이콘 (텍스트, 예: "🍉", 선택)
   quantity  String? // 수량/양 (자유 표현: "2개", "500g", "반 통")
   category  String? // 분류 (야채/육류/유제품/양념 등, 선택)
   expiresAt DateTime? // 유통기한 (선택)
@@ -122,4 +123,30 @@ model FridgeItem {
 
   @@index([ownerId])
   @@map("fridge_items")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 모닝 브리핑 스냅샷. 다른 모델과 달리 "목록 CRUD" 가 아니라 사용자당 한 행
+// (단일 스냅샷)이다. 에이전트가 외부 데이터(날씨/환율/뉴스/일정/단백질)를 모아
+// 통째로 upsert 하고, 프론트는 GET 으로 그대로 읽어 렌더한다.
+//
+// 각 섹션을 정규화된 테이블로 쪼개지 않고 JSON 컬럼으로 둔 이유: 데이터가 표시
+// 전용 denormalized 페이로드라 항상 통째로 읽고/쓰며, 쪼개면 얻는 이득이 없다.
+// 섹션별 컬럼으로 나눈 건 부분 갱신(PATCH)과 DB 가독성을 위해서다.
+// ownerId 는 @unique — 사용자당 최신 스냅샷 1개만 upsert 로 유지한다.
+// ─────────────────────────────────────────────────────────────────────────────
+model Briefing {
+  id       String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  weather  Json // 날씨 (현재/시간별 예보)
+  rain     Json // 비/외출 참고
+  schedule Json // 오늘 일정 배열
+  protein  Json // 단백질 현황
+  fx       Json // 환율
+  news     Json // 뉴스 그룹 배열
+
+  ownerId   String   @unique // 사용자당 스냅샷 1개 (upsert 키)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("briefings")
 }
