@@ -30,6 +30,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let message: string | string[] = 'Internal server error';
     let error = 'InternalServerError';
+    let details: unknown;
 
     if (exception instanceof HttpException) {
       const res = exception.getResponse();
@@ -40,6 +41,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
         const body = res as Record<string, unknown>;
         message = (body.message as string | string[]) ?? exception.message;
         error = (body.error as string) ?? exception.name;
+        // 구조화된 부가 정보(허용 key 목록, 409의 기존 리소스 등) 패스스루.
+        // 클라이언트(에이전트)가 에러를 파싱해 스스로 요청을 고칠 수 있게 한다.
+        details = body.details;
       }
     } else if (exception instanceof Error) {
       this.logger.error(exception.message, exception.stack);
@@ -51,6 +55,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       message,
       path: request.url,
       timestamp: new Date().toISOString(),
+      ...(details !== undefined ? { details } : {}),
     });
   }
 }

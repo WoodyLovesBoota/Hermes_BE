@@ -11,6 +11,8 @@ import { PlacesModule } from './places/places.module';
 import { FoodModule } from './food/food.module';
 import { FridgeModule } from './fridge/fridge.module';
 import { BriefingModule } from './briefing/briefing.module';
+import { CollectionsModule } from './collections/collections.module';
+import { EventsModule } from './events/events.module';
 
 @Module({
   imports: [
@@ -23,6 +25,9 @@ import { BriefingModule } from './briefing/briefing.module';
     FoodModule,
     FridgeModule,
     BriefingModule,
+    // 제네릭 컬렉션 API + SSE — 에이전트가 런타임에 등록하는 동적 스킬 데이터.
+    CollectionsModule,
+    EventsModule,
   ],
   controllers: [HealthController],
   providers: [

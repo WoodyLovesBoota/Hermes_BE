@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import { ALLOW_QUERY_API_KEY } from './query-key.decorator';
 
 /**
  * x-api-key 헤더를 .env 의 API_KEY 와 대조하는 단순 인증 가드.
@@ -31,7 +32,18 @@ export class ApiKeyGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<Request>();
-    const provided = request.headers['x-api-key'];
+    let provided = request.headers['x-api-key'];
+
+    // @AllowQueryApiKey() 핸들러(SSE 등 커스텀 헤더를 못 보내는 클라이언트용)는
+    // 헤더가 없을 때 ?key= 쿼리 파라미터를 대신 허용한다.
+    const allowQueryKey = this.reflector.getAllAndOverride<boolean>(ALLOW_QUERY_API_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!provided && allowQueryKey && typeof request.query.key === 'string') {
+      provided = request.query.key;
+    }
+
     const expected = this.config.get<string>('API_KEY');
 
     if (!expected) {

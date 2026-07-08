@@ -4,7 +4,7 @@ Hermes 에이전트 스킬 데이터의 단일 진실 공급원(API). NestJS + P
 
 - **Base URL**: `http://localhost:3000` (포트는 `PORT` 환경변수, 기본 `3000`)
 - **Swagger UI**: [`/docs`](http://localhost:3000/docs) — `x-api-key` 를 UI 에서 입력해 그대로 호출 가능
-- 모든 도메인 엔드포인트는 **`x-api-key` 헤더 인증 필수** (`/health` 만 예외)
+- 모든 도메인 엔드포인트는 **`x-api-key` 헤더 인증 필수** (`/health`, `/api/health` 만 예외. `/api/events` 는 `?key=` 쿼리 인증도 허용)
 
 > 이 문서는 코드와 함께 갱신됩니다. 변경 시 맨 아래 [문서 유지보수 규칙](#문서-유지보수-규칙) 을 따르세요.
 
@@ -108,6 +108,17 @@ x-api-key: <API_KEY>
 | `GET` | `/briefing` | ✅ | 모닝 브리핑 조회 (항상 완전한 형태) |
 | `PUT` | `/briefing` | ✅ | 모닝 브리핑 전체 저장 (upsert) |
 | `PATCH` | `/briefing` | ✅ | 모닝 브리핑 일부 섹션 갱신 |
+| `GET` | `/api/health` | ❌ | 헬스체크 (`/health` 별칭) |
+| `POST` | `/api/collections` | ✅ | 컬렉션 생성 (중복 시 `409` + 기존 정보) |
+| `GET` | `/api/collections` | ✅ | 컬렉션 전체 목록 (schema 포함, 생성순) |
+| `GET` | `/api/collections/:name` | ✅ | 컬렉션 단건 조회 |
+| `PATCH` | `/api/collections/:name` | ✅ | 컬렉션 수정 (스키마는 필드 추가만) |
+| `DELETE` | `/api/collections/:name` | ✅ | 컬렉션 + 아이템 전체 삭제 |
+| `POST` | `/api/collections/:name/items` | ✅ | 아이템 생성 (단건 객체 또는 배열) |
+| `GET` | `/api/collections/:name/items` | ✅ | 아이템 목록 (`?limit=&offset=&sort=&order=&q=`) |
+| `PATCH` | `/api/collections/:name/items/:id` | ✅ | 아이템 부분 수정 |
+| `DELETE` | `/api/collections/:name/items/:id` | ✅ | 아이템 삭제 |
+| `GET` | `/api/events` | ✅* | 변경 이벤트 SSE 스트림 (`?key=` 인증 허용) |
 
 ---
 
@@ -458,6 +469,101 @@ curl -X PATCH "http://localhost:3000/briefing" \
   -H "x-api-key: $API_KEY" -H "Content-Type: application/json" \
   -d '{ "protein": { "goal": 120, "intake": 110.0, "remaining": 10.0, "percent": 92, "status": "부족", "coaching": "조금만 더 먹자이" } }'
 ```
+
+---
+
+## Collections (제네릭 컬렉션)
+
+스킬마다 테이블/모듈을 추가하는 대신, 에이전트가 **런타임에** 컬렉션(이름 + 표시명 + 필드 스키마)을 등록하고 항목을 JSON 으로 저장하는 동적 저장소. 프론트는 `GET /api/collections` 의 `schema` 를 읽어 탭과 뷰를 동적으로 렌더하고, `/api/events`(SSE) 로 실시간 반영한다.
+
+다른 도메인과 달리 본문 검증을 DTO 가 아닌 서비스 레이어에서 수동으로 한다. 에러 응답에는 자기수정용 정보(`details.allowed_types`, `details.allowed_keys`, `details.existing` 등)가 포함된다.
+
+### 컬렉션 객체 (와이어 포맷 — snake_case)
+
+```json
+{
+  "name": "places",
+  "display_name": "장소 저장",
+  "icon": "map",
+  "schema": {
+    "fields": [
+      {"key": "name", "type": "text", "label": "이름"},
+      {"key": "url", "type": "link", "label": "구글맵"},
+      {"key": "category", "type": "tag", "label": "분류"},
+      {"key": "image", "type": "image", "label": "사진"},
+      {"key": "visited_at", "type": "date", "label": "방문일"},
+      {"key": "rating", "type": "number", "label": "평점"}
+    ],
+    "default_view": "table"
+  },
+  "created_at": "<ISO>",
+  "updated_at": "<ISO>"
+}
+```
+
+- `name`: `^[a-z][a-z0-9_]{1,40}$` (영문 snake_case). PK 이자 URL/탭 키.
+- 필드 `type` 화이트리스트: `text | link | image | tag | date | number | boolean` — **이외의 값은 400**.
+- `default_view`: `table | card` (생략 시 `table`).
+- 스키마 수정(PATCH)은 **필드 추가만 허용** — 기존 필드 삭제/`type` 변경은 400.
+
+### `POST /api/collections`
+
+- 본문: `{name, display_name, schema, icon?}`. 응답 `201`: 생성된 컬렉션 객체.
+- 이미 존재하면 `409` + `details.existing` 에 기존 컬렉션 객체 (에이전트는 그대로 재사용).
+
+### `GET /api/collections` / `GET /api/collections/:name`
+
+- 목록은 `createdAt` 오름차순(= 프론트 탭 순서). `schema` 포함.
+
+### `PATCH /api/collections/:name` / `DELETE /api/collections/:name`
+
+- PATCH 본문: `{display_name?, icon?, schema?}` (schema 는 additive 검증).
+- DELETE 응답: `{ "name": "<name>", "deleted": true }` — 아이템도 함께 삭제(cascade).
+
+### `POST /api/collections/:name/items`
+
+- 본문: **단건 객체 또는 객체 배열** 모두 허용. 응답 `201`: `{ "count": N, "items": [{id, collection, data, created_at, updated_at}] }`.
+- `data` 의 key 가 스키마에 없으면 `400` + `details.allowed_keys` (허용 key 목록). 스키마 key 일부 누락은 허용(null 취급).
+
+### `GET /api/collections/:name/items`
+
+| 파라미터 | 기본값 | 설명 |
+|---|---|---|
+| `limit` | `50` (최대 500) | 가져올 개수 |
+| `offset` | `0` | 건너뛸 개수 |
+| `sort` | `created_at` | `created_at` / `updated_at` / 스키마 key |
+| `order` | `desc` | `asc` / `desc` |
+| `q` | — | `data` 전체 텍스트 검색 (ILIKE) |
+
+응답 `200`: `{ "total": N, "limit": n, "offset": n, "items": [...] }`
+
+### `PATCH /api/collections/:name/items/:id` / `DELETE .../items/:id`
+
+- PATCH 본문 = **부분 `data` 객체** (예: `{"rating": 5}`). 기존 data 에 병합.
+- DELETE 응답: `{ "id": "<uuid>", "deleted": true }`
+
+---
+
+## Events (SSE)
+
+### `GET /api/events`
+
+컬렉션/아이템 변경 시 실시간 push 되는 Server-Sent Events 스트림. 브라우저 `EventSource` 가 커스텀 헤더를 못 보내므로 이 엔드포인트만 `?key=<API_KEY>` 쿼리 인증을 함께 허용한다 (헤더가 있으면 헤더 우선).
+
+```
+event: change
+data: {"type":"collection_created","collection":"places"}
+```
+
+`type` 값: `collection_created` / `collection_updated` / `collection_deleted` / `items_created`(+`count`) / `item_updated`(+`id`) / `item_deleted`(+`id`). 15초마다 keep-alive 코멘트 `: ping` 이 전송된다.
+
+```bash
+curl -N "http://localhost:3000/api/events?key=<API_KEY>"
+```
+
+### smoke 테스트
+
+위 흐름 전체(생성→삽입→조회→400 검증→SSE 수신)를 검증하는 스크립트: `bash scripts/smoke.sh`
 
 ---
 

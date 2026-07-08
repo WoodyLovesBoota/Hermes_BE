@@ -18,9 +18,7 @@ export class QueryCartItemDto {
   @IsOptional()
   // 쿼리스트링은 문자열로 들어오므로 'true'/'false' 를 boolean 으로 변환.
   // 값이 없으면 undefined 를 유지해 '필터 없음' 으로 둔다.
-  @Transform(({ value }) =>
-    value === undefined ? undefined : value === 'true' || value === true,
-  )
+  @Transform(({ value }) => (value === undefined ? undefined : value === 'true' || value === true))
   @IsBoolean()
   checked?: boolean;
 
