@@ -297,6 +297,17 @@ export class CollectionsService {
     };
   }
 
+  async getItem(name: string, id: string): Promise<ItemDto> {
+    await this.findRowOrThrow(name);
+    const item = await this.prisma.collectionItem.findFirst({
+      where: { id, collection: name, ownerId: this.ownerId },
+    });
+    if (!item) {
+      throw new NotFoundException(`컬렉션 "${name}" 에 아이템 ${id} 가 없습니다.`);
+    }
+    return this.toItemDto(item);
+  }
+
   async updateItem(name: string, id: string, body: unknown): Promise<ItemDto> {
     const row = await this.findRowOrThrow(name);
     const schema = row.schema as unknown as CollectionSchema;

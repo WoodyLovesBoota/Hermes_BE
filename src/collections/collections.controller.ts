@@ -21,6 +21,7 @@ import { CollectionsService } from './collections.service';
  *   DELETE /api/collections/:name            컬렉션 + 아이템 삭제
  *   POST   /api/collections/:name/items      아이템 생성 (단건 객체 또는 배열)
  *   GET    /api/collections/:name/items      목록 (?limit=&offset=&sort=&order=&q=)
+ *   GET    /api/collections/:name/items/:id  아이템 단건 (스텝 뷰 상세 화면용)
  *   PATCH  /api/collections/:name/items/:id  부분 수정 (본문 = 부분 data 객체)
  *   DELETE /api/collections/:name/items/:id  삭제
  *
@@ -75,6 +76,12 @@ export class CollectionsController {
   @ApiOperation({ summary: '아이템 목록 (?limit=&offset=&sort=&order=&q=)' })
   listItems(@Param('name') name: string, @Query() query: Record<string, string | undefined>) {
     return this.collections.listItems(name, query);
+  }
+
+  @Get(':name/items/:id')
+  @ApiOperation({ summary: '아이템 단건 조회' })
+  getItem(@Param('name') name: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.collections.getItem(name, id);
   }
 
   @Patch(':name/items/:id')

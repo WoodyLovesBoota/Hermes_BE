@@ -116,6 +116,7 @@ x-api-key: <API_KEY>
 | `DELETE` | `/api/collections/:name` | ✅ | 컬렉션 + 아이템 전체 삭제 |
 | `POST` | `/api/collections/:name/items` | ✅ | 아이템 생성 (단건 객체 또는 배열) |
 | `GET` | `/api/collections/:name/items` | ✅ | 아이템 목록 (`?limit=&offset=&sort=&order=&q=`) |
+| `GET` | `/api/collections/:name/items/:id` | ✅ | 아이템 단건 조회 |
 | `PATCH` | `/api/collections/:name/items/:id` | ✅ | 아이템 부분 수정 |
 | `DELETE` | `/api/collections/:name/items/:id` | ✅ | 아이템 삭제 |
 | `GET` | `/api/events` | ✅* | 변경 이벤트 SSE 스트림 (`?key=` 인증 허용) |
@@ -503,7 +504,8 @@ curl -X PATCH "http://localhost:3000/briefing" \
 
 - `name`: `^[a-z][a-z0-9_]{1,40}$` (영문 snake_case). PK 이자 URL/탭 키.
 - 필드 `type` 화이트리스트: `text | link | image | tag | date | number | boolean` — **이외의 값은 400**.
-- `default_view`: `table | card` (생략 시 `table`).
+- `default_view`: `table | card | bento | checklist | feed | dashboard | board | steps` (생략 시 `table`). 프론트가 이 값으로 상세 화면 레이아웃 템플릿을 고른다.
+  - `checklist` 는 `boolean` 필드(완료 체크), `board` 는 `tag` 필드(상태 컬럼), `dashboard` 는 `number` 필드, `steps` 는 key 가 `steps`(또는 step/instruction/procedure/method 포함)인 `text` 필드(줄바꿈 구분 스텝)가 스키마에 있어야 온전히 렌더된다 (없으면 프론트가 table/card 로 폴백).
 - 스키마 수정(PATCH)은 **필드 추가만 허용** — 기존 필드 삭제/`type` 변경은 400.
 
 ### `POST /api/collections`
@@ -536,6 +538,10 @@ curl -X PATCH "http://localhost:3000/briefing" \
 | `q` | — | `data` 전체 텍스트 검색 (ILIKE) |
 
 응답 `200`: `{ "total": N, "limit": n, "offset": n, "items": [...] }`
+
+### `GET /api/collections/:name/items/:id`
+
+- 아이템 단건 조회 (스텝 뷰의 목록 → 상세 화면용). 응답 `200`: `{id, collection, data, created_at, updated_at}`. 없으면 `404`.
 
 ### `PATCH /api/collections/:name/items/:id` / `DELETE .../items/:id`
 

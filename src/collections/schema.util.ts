@@ -14,7 +14,7 @@ import { BadRequestException } from '@nestjs/common';
 export const FIELD_TYPES = ['text', 'link', 'image', 'tag', 'date', 'number', 'boolean'] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
-export const VIEWS = ['table', 'card'] as const;
+export const VIEWS = ['table', 'card', 'bento', 'checklist', 'feed', 'dashboard', 'board', 'steps'] as const;
 export type ViewType = (typeof VIEWS)[number];
 
 /** 컬렉션 name 규칙: 영문 snake_case, 2~41자 */
@@ -43,7 +43,7 @@ function bad(message: string, details?: Record<string, unknown>): never {
  */
 export function parseSchema(input: unknown): CollectionSchema {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    bad('schema 는 {"fields": [...], "default_view": "table"|"card"} 형태의 객체여야 합니다.');
+    bad(`schema 는 {"fields": [...], "default_view": ${VIEWS.map((v) => `"${v}"`).join('|')}} 형태의 객체여야 합니다.`);
   }
   const raw = input as Record<string, unknown>;
 
