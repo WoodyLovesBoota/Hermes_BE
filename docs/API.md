@@ -504,8 +504,9 @@ curl -X PATCH "http://localhost:3000/briefing" \
 
 - `name`: `^[a-z][a-z0-9_]{1,40}$` (영문 snake_case). PK 이자 URL/탭 키.
 - 필드 `type` 화이트리스트: `text | link | image | tag | date | number | boolean` — **이외의 값은 400**.
-- `default_view`: `table | card | bento | checklist | feed | dashboard | board | steps` (생략 시 `table`). 프론트가 이 값으로 상세 화면 레이아웃 템플릿을 고른다.
+- `default_view`: `table | card | bento | checklist | feed | dashboard | board | steps | adaptive` (생략 시 `table`). 프론트가 이 값으로 상세 화면 레이아웃 템플릿을 고른다.
   - `checklist` 는 `boolean` 필드(완료 체크), `board` 는 `tag` 필드(상태 컬럼), `dashboard` 는 `number` 필드, `steps` 는 key 가 `steps`(또는 step/instruction/procedure/method 포함)인 `text` 필드(줄바꿈 구분 스텝)가 스키마에 있어야 온전히 렌더된다 (없으면 프론트가 table/card 로 폴백).
+  - `adaptive` 는 스키마의 필드 구성을 해석해 히어로 카드, 수치 요약, 이미지 갤러리, 타임라인을 자동 조합하는 맞춤형 뷰다. 새 스킬처럼 기존 고정 프리셋과 톤은 맞추되 데이터 구조에 더 특화된 화면이 필요할 때 사용한다.
 - 스키마 수정(PATCH)은 **필드 추가만 허용** — 기존 필드 삭제/`type` 변경은 400.
 
 ### `POST /api/collections`
