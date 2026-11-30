@@ -151,5 +151,28 @@ export function validateItemData(
       { unknown_keys: unknown, allowed_keys: [...allowed] },
     );
   }
+  for (const field of schema.fields) {
+    if (field.type !== 'link' && field.type !== 'image') continue;
+    const value = data[field.key];
+    if (value === undefined || value === null || value === '') continue;
+    if (!isHttpUrl(value)) {
+      bad(
+        `${label}.${field.key} 는 ${field.type} 필드라 http(s) URL 만 허용됩니다 (받은 값: ${JSON.stringify(value).slice(0, 80)}). ` +
+          `URL 이 없으면 이 key 를 빼거나 null 로 보내고, 설명은 text 필드에 넣어 재시도하세요.`,
+        { field: field.key, allowed_schemes: ['http', 'https'] },
+      );
+    }
+  }
   return data;
+}
+
+/** link/image 값은 http(s) URL 만 받는다 — javascript:, data: 같은 스킴이 화면의 href/src 로 가지 않게. */
+function isHttpUrl(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
