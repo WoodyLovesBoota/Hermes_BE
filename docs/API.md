@@ -4,7 +4,7 @@ Hermes 에이전트 스킬 데이터의 단일 진실 공급원(API). NestJS + P
 
 - **Base URL**: `http://localhost:3000` (포트는 `PORT` 환경변수, 기본 `3000`)
 - **Swagger UI**: [`/docs`](http://localhost:3000/docs) — `x-api-key` 를 UI 에서 입력해 그대로 호출 가능
-- 모든 도메인 엔드포인트는 **`x-api-key` 헤더 인증 필수** (`/health`, `/api/health` 만 예외. `/api/events` 는 `?key=` 쿼리 인증도 허용)
+- 모든 도메인 엔드포인트는 **`x-api-key` 헤더 인증 필수** (`/health`, `/api/health` 만 예외)
 
 > 이 문서는 코드와 함께 갱신됩니다. 변경 시 맨 아래 [문서 유지보수 규칙](#문서-유지보수-규칙) 을 따르세요.
 
@@ -119,7 +119,7 @@ x-api-key: <API_KEY>
 | `GET` | `/api/collections/:name/items/:id` | ✅ | 아이템 단건 조회 |
 | `PATCH` | `/api/collections/:name/items/:id` | ✅ | 아이템 부분 수정 |
 | `DELETE` | `/api/collections/:name/items/:id` | ✅ | 아이템 삭제 |
-| `GET` | `/api/events` | ✅* | 변경 이벤트 SSE 스트림 (`?key=` 인증 허용) |
+| `GET` | `/api/events` | ✅ | 변경 이벤트 SSE 스트림 |
 
 ---
 
@@ -555,7 +555,7 @@ curl -X PATCH "http://localhost:3000/briefing" \
 
 ### `GET /api/events`
 
-컬렉션/아이템 변경 시 실시간 push 되는 Server-Sent Events 스트림. 브라우저 `EventSource` 가 커스텀 헤더를 못 보내므로 이 엔드포인트만 `?key=<API_KEY>` 쿼리 인증을 함께 허용한다 (헤더가 있으면 헤더 우선).
+컬렉션/아이템 변경 시 실시간 push 되는 Server-Sent Events 스트림. 인증은 다른 엔드포인트와 같이 `x-api-key` 헤더로만 받는다. 브라우저 `EventSource` 는 헤더를 못 보내므로 웹 앱이 서버 쪽 Route Handler 에서 헤더를 붙여 대신 구독한다.
 
 ```
 event: change
@@ -565,7 +565,7 @@ data: {"type":"collection_created","collection":"places"}
 `type` 값: `collection_created` / `collection_updated` / `collection_deleted` / `items_created`(+`count`) / `item_updated`(+`id`) / `item_deleted`(+`id`). 15초마다 keep-alive 코멘트 `: ping` 이 전송된다.
 
 ```bash
-curl -N "http://localhost:3000/api/events?key=<API_KEY>"
+curl -N "http://localhost:3000/api/events" -H "x-api-key: <API_KEY>"
 ```
 
 ### smoke 테스트

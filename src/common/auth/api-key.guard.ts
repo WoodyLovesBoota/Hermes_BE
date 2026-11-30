@@ -1,9 +1,9 @@
+import { timingSafeEqual } from 'node:crypto';
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { IS_PUBLIC_KEY } from './public.decorator';
-import { ALLOW_QUERY_API_KEY } from './query-key.decorator';
 
 /**
  * x-api-key 헤더를 .env 의 API_KEY 와 대조하는 단순 인증 가드.
@@ -32,17 +32,9 @@ export class ApiKeyGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<Request>();
-    let provided = request.headers['x-api-key'];
-
-    // @AllowQueryApiKey() 핸들러(SSE 등 커스텀 헤더를 못 보내는 클라이언트용)는
-    // 헤더가 없을 때 ?key= 쿼리 파라미터를 대신 허용한다.
-    const allowQueryKey = this.reflector.getAllAndOverride<boolean>(ALLOW_QUERY_API_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (!provided && allowQueryKey && typeof request.query.key === 'string') {
-      provided = request.query.key;
-    }
+    // 헤더만 받는다. 키를 URL(?key=)로 받으면 접근 로그·프록시 로그에 남는다.
+    // 브라우저 EventSource 는 웹의 Route Handler 가 서버에서 헤더를 붙여 대신 구독한다.
+    const provided = request.headers['x-api-key'];
 
     const expected = this.config.get<string>('API_KEY');
 
@@ -50,9 +42,16 @@ export class ApiKeyGuard implements CanActivate {
       // 서버 설정 누락. 환경변수 검증을 통과했다면 발생하지 않아야 한다.
       throw new UnauthorizedException('서버에 API_KEY 가 설정되지 않았습니다.');
     }
-    if (!provided || provided !== expected) {
+    if (typeof provided !== 'string' || !safeEqual(provided, expected)) {
       throw new UnauthorizedException('유효하지 않거나 누락된 x-api-key 헤더입니다.');
     }
     return true;
   }
+}
+
+/** 길이가 달라도 비교 시간이 값에 따라 달라지지 않게 한다. */
+function safeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
 }
