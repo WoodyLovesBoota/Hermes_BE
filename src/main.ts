@@ -39,9 +39,12 @@ async function bootstrap() {
   });
 
   const port = process.env.PORT ?? 3000;
-  await app.listen(port);
+  // 기본은 루프백만 — 에이전트(Hermes)와 웹(Next Route Handler)이 같은 맥에서 부른다.
+  // 다른 기기에서 직접 붙어야 할 때만 HOST 를 넓힌다.
+  const host = process.env.HOST ?? '127.0.0.1';
+  await app.listen(port, host);
 
-  console.log(`🚀 Hermes API: http://localhost:${port}  (Swagger: /docs)`);
+  console.log(`🚀 Hermes API: http://${host}:${port}  (Swagger: /docs)`);
 }
 
 void bootstrap();
